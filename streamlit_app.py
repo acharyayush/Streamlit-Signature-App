@@ -12,18 +12,18 @@ Two global scoring options are offered:
 
 * ``deep``  - cosine similarity of the two 512-d L2-normalized embeddings.
 * ``fused`` - score-level fusion from ``scoring/fusion.py``: a weighted blend of the
-  deep cosine score and the nine handcrafted geometric/structural features.
+  deep cosine score and the eight handcrafted geometric/structural features.
   ``fusion.json`` stores the fitted weights and decision threshold.
 
 Reported values:
 
 * Deep cosine similarity - the raw model score in ``[-1, 1]``.
 * Fused score - ``w_deep * deep + w_hand * mean(hand)`` using the weights in
-  ``fusion.json`` (default ``0.7 / 0.3``), in ``[0, 1]`` for the weighted rule.
+  ``fusion.json`` (currently ``0.6 / 0.4``), in ``[0, 1]`` for the weighted rule.
 * Match percentage - the active score scaled to ``[0, 100]`` (score x 100). This is
   a convenient presentation of the score, not a calibrated probability.
 * Decision - ``MATCH`` when the active score is at or above its threshold
-  (deep default ``0.82``, fused default ``0.80``).
+  (deep default ``0.82``; fused default read from ``fusion.json``, else ``0.80``).
 
 The thresholds are adjustable in the sidebar so a deployment can trade false
 accepts against false rejects. They must be validated on representative data.
@@ -57,8 +57,9 @@ DEFAULT_FUSION_CONFIG = PROJECT_ROOT / "fusion.json"
 # Cosine threshold: 0.82 sits between genuine pairs (~0.90) and skilled forgeries
 # (~0.45) on the validation signers.
 DEFAULT_THRESHOLD = 0.82
-# Fused-score decision threshold. 0.80 trades some false accepts for fewer false
-# rejects than the conservative value stored in fusion.json (0.8689).
+# Fused-score decision threshold, used only when fusion.json carries no calibrated one.
+# The shipped config stores an out-of-fold threshold (0.8471, a 3% FAR budget on skilled
+# forgeries) and the sidebar starts from that; this is the fallback.
 DEFAULT_FUSED_THRESHOLD = 0.80
 # A small band around the threshold is flagged for review instead of a hard call.
 REVIEW_BAND = 0.03
@@ -209,7 +210,7 @@ with st.sidebar:
         horizontal=True,
         help=(
             "deep: cosine similarity of the learned embeddings. "
-            "fused: weighted blend of the deep score and the nine handcrafted "
+            "fused: weighted blend of the deep score and the eight handcrafted "
             "geometric/structural features."
         ),
     )
@@ -229,16 +230,23 @@ with st.sidebar:
             f"Default: {DEFAULT_THRESHOLD}."
         ),
     )
+    # Start from the threshold the fitter calibrated out-of-fold (stored in fusion.json),
+    # falling back to a fixed default when the config carries none.
+    default_fused_threshold = (
+        float(fusion_config.threshold)
+        if fusion_config is not None and fusion_config.threshold is not None
+        else DEFAULT_FUSED_THRESHOLD
+    )
     fused_threshold = st.slider(
         "Fused-score threshold",
         min_value=0.0,
         max_value=1.0,
-        value=DEFAULT_FUSED_THRESHOLD,
+        value=default_fused_threshold,
         step=0.01,
         help=(
             "Threshold for the fused score. Lowering it accepts more genuine pairs "
             "at the cost of more false accepts. "
-            f"Default: {DEFAULT_FUSED_THRESHOLD}."
+            f"Default: {default_fused_threshold:.4f} (from fusion.json)."
         ),
     )
 

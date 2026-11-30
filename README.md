@@ -10,9 +10,11 @@ Two global scoring modes are available in the sidebar:
 
 * **deep** - cosine similarity of the two 512-d L2-normalized embeddings
   (adjustable threshold, default **0.82**).
-* **fused** - a weighted blend of the deep score and nine handcrafted
-  geometric/structural features (`0.7 * deep + 0.3 * hand` by default), using the
-  weights in `fusion.json` (adjustable threshold, default **0.80**).
+* **fused** - a weighted blend of the deep score and eight handcrafted
+  geometric/structural features (ink-zone layout, stroke orientation, projection
+  profiles and slant). The weights and the decision threshold are read from
+  `fusion.json`; the current config is `0.6 * deep + 0.4 * hand` at threshold
+  **0.8471**, and the sidebar starts from that value.
 
 Both scores are always shown for every pair; the selected mode drives the
 per-pair decision and the score/decision matrices.
@@ -26,8 +28,8 @@ This folder can be pushed on its own; it has no imports from the wider project.
 | `streamlit_app.py` | The app (entry point). |
 | `model.py` | Inference-only ConvNeXt-Tiny encoder (`SiameseSignatureModel`). |
 | `preprocessing/signature_preprocessing.py` | Grayscale Stage 2.2 preprocessing. |
-| `scoring/fusion.py` | Fusion config + `FusionScorer` (weighted / logistic rules). |
-| `scoring/handcrafted_features.py` | The nine geometric/structural pair features. |
+| `scoring/fusion.py` | Fusion config + `FusionScorer` (weighted / logistic / min rules). |
+| `scoring/handcrafted_features.py` | The eight geometric/structural pair features (zone layout, orientation, projections, slant). |
 | `scoring/metrics.py` | FAR / FRR / EER helpers used by the fusion code. |
 | `fusion.json` | Fitted fusion weights, features and decision threshold. |
 | `best_model.pt` | Trained weights (~114 MB, tracked with Git LFS). |
@@ -90,9 +92,9 @@ the main project's `scoring/` package, and `fusion.json` is the fitted fusion
 config. Only the inference paths are needed, so the app does not pull in the
 training code or its dependencies (no scikit-learn at runtime).
 
-The fused threshold stored in `fusion.json` (`0.8689`) is deliberately
-conservative - it was calibrated for a low skilled-forgery false-accept rate, so
-at that value some genuine pairs that the deep score accepts are rejected by the
-fused rule. The app therefore defaults the fused threshold to **0.80**, which
-trades some false accepts for fewer false rejects. Validate the threshold on your
-own data.
+`fusion.json` stores an out-of-fold decision threshold (`0.8471`) calibrated to a **3%
+false-accept budget on skilled forgeries** over the validation signers, and the sidebar's
+fused slider starts from it. Lower it to trade false accepts for fewer false rejects, or
+raise it to be stricter. Validate the threshold on your own data: the 0.8471 value assumes
+the same preprocessing, reference count (1) and score distribution the config was fitted
+with. **0.80** remains the code fallback for a config that stores no threshold.
