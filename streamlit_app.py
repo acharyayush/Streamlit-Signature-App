@@ -274,7 +274,7 @@ with st.sidebar:
         st.markdown(
             f"- **mode**: {'binary black/white' if binarize else 'grayscale'}\n"
             "- **ink**: auto (dark ink on white)\n"
-            "- **target size**: 384 x 192 (width x height)\n"
+            "- **target size**: 512 x 256 (width x height)\n"
             "- **input channels**: 3 (grayscale repeated, ImageNet-normalized)"
         )
 
